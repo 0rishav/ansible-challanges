@@ -1,0 +1,12 @@
+---
+- name: Allow Web and SSH traffic
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ['22', '80', '443']
+
+- name: Enable UFW
+  ufw:
+    state: enabled
+    policy: deny

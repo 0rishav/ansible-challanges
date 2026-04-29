@@ -1,0 +1,12 @@
+---
+- name: Install Apache and PHP packages
+  apt:
+    name: [apache2, php, php-mysql, libapache2-mod-php]
+    state: present
+
+- name: Copy High-End PHP Portal
+  copy:
+    src: info.php  
+    dest: /var/www/html/info.php
+    mode: '0644'
+  notify: Restart Apache

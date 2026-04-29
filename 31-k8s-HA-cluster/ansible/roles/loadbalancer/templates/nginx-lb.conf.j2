@@ -1,0 +1,25 @@
+user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+
+# Ye line stream module ko load karti hai
+include /etc/nginx/modules-enabled/*.conf;
+
+events {
+    worker_connections 768;
+}
+
+stream {
+    upstream kubernetes_masters {
+        server 34.41.54.199:6443;
+        server 34.10.173.70:6443;
+        server 34.171.27.145:6443;
+    }
+
+    server {
+        listen 6443;
+        proxy_pass kubernetes_masters;
+        proxy_connect_timeout 1s;
+        proxy_timeout 3s;
+    }
+}

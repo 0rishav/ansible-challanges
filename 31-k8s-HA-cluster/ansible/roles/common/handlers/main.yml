@@ -1,0 +1,8 @@
+---
+- name: Apply Sysctl
+  command: sysctl --system
+
+- name: Restart Containerd
+  service:
+    name: containerd
+    state: restarted

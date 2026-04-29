@@ -1,0 +1,22 @@
+---
+nginx_port: 80
+nginx_user: www-data
+
+app_version: "Version 1.0"
+node_status: "Stable"
+
+ssh_client_alive_interval: 300
+ssh_max_auth_tries: 3
+unused_services:
+  - telnet
+  - rsh-client
+  - talk
+
+health_check_endpoint: "/health"
+health_check_retries: 3
+health_check_delay: 5
+
+common_security_headers:
+  - "X-Frame-Options DENY"
+  - "X-Content-Type-Options nosniff"
+  - "X-XSS-Protection '1; mode=block'"

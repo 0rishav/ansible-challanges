@@ -1,0 +1,22 @@
+---
+- name: Install Nginx and Stream Module
+  apt:
+    name: 
+      - nginx
+      - libnginx-mod-stream
+    state: present
+    update_cache: yes
+
+- name: Force backup and remove existing configs
+  shell: |
+    mv /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak || true
+    rm -f /etc/nginx/sites-enabled/default
+
+- name: Deploy Cluster-Ready Nginx Config
+  template:
+    src: nginx-lb.conf.j2
+    dest: /etc/nginx/nginx.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Nginx

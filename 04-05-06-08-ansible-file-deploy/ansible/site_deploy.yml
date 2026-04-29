@@ -1,0 +1,54 @@
+---
+- name: Solving Challenges 04, 05, and 06 with Nginx Installation
+  hosts: all_nodes
+  become: yes
+  vars_files:
+    - vars.yml
+
+  tasks:
+    # --- NEW STEP: Install Nginx ---
+    - name: Ensure Nginx is installed
+      apt:
+        name: nginx
+        state: present
+        update_cache: yes  
+
+    # --- PROBLEM 6: Create a New Linux User ---
+    - name: Create a dedicated internal user
+      user:
+        name: "{{ new_user }}"
+        state: present
+        shell: /bin/bash
+        groups: sudo
+        append: yes
+
+    # --- PROBLEM 4: Copy Maintenance Page ---
+    - name: Deploy the custom index.html
+      copy:
+        src: ./index.html
+        dest: "{{ maintenance_file_dest }}"
+        owner: www-data
+        group: www-data
+        mode: '0644'
+      notify: Restart Nginx  # Configuration change/deploy pe restart trigger
+
+    # --- PROBLEM 5: Command vs Shell Demonstration ---
+    
+    # Using Command: Simple and safe
+    - name: Check system uptime (using command module)
+      command: uptime
+      register: uptime_output
+
+    - name: Show Uptime Output
+      debug:
+        msg: "{{ uptime_output.stdout }}"
+
+    # Using Shell: Powerful for pipes and redirection
+    - name: Generate system report (using shell module)
+      shell: "echo 'Report Generated on: ' $(date) > {{ log_report_path }} && df -h | grep '^/' >> {{ log_report_path }}"
+
+  handlers:
+    - name: Restart Nginx
+      service:
+        name: nginx
+        state: restarted

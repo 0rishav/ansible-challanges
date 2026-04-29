@@ -1,0 +1,73 @@
+---
+- name: Production Ready Secure Rolling Deployment
+  hosts: web_servers
+  become: yes
+  serial: [1, 2, "20%"] 
+  vars_files:
+    - web_servers.yml
+
+  tasks:
+    # --- PHASE 1: CIS COMPLIANCE ---
+    - name: CIS | Remove Unused Services
+      apt:
+        name: [telnet, rsh-client, talk]
+        state: absent
+
+    - name: CIS | Configure SSH Timeout & Max Auth
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: '^ClientAliveInterval', line: 'ClientAliveInterval 300' }
+        - { regexp: '^MaxAuthTries', line: 'MaxAuthTries 3' }
+      notify: Restart SSH
+
+    # --- PHASE 2: ZERO-DOWNTIME NGINX ---
+    - name: Ensure Nginx is installed
+      apt:
+        name: nginx
+        state: present
+        update_cache: yes
+
+    - name: Deploy Validated Nginx Config
+      template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
+        validate: 'nginx -t -c %s'
+      register: nginx_config
+
+    - name: Staggered Nginx Restart
+      service:
+        name: nginx
+        state: restarted
+      when: nginx_config.changed
+
+    - name: Deploy Version 1 Index via Template
+      template:
+        src: index.html.j2
+        dest: /var/www/html/index.html
+      when: "'stable' in group_names"
+
+    # --- PHASE 3: MULTI-LAYER HEALTH CHECK ---
+    - name: Check TCP Port 80
+      wait_for:
+        port: 80
+        host: "{{ ansible_host }}"
+        state: started
+        timeout: 15
+
+    - name: Verify Application Response (HTTP 200)
+      uri:
+        url: "http://{{ ansible_host }}/health"
+        status_code: 200
+      register: result
+      until: result.status == 200
+      retries: 3
+      delay: 5
+
+  handlers:
+    - name: Restart SSH
+      service:
+        name: ssh
+        state: restarted

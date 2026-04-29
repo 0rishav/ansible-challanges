@@ -1,0 +1,14 @@
+plugin: google.cloud.gcp_compute
+projects:
+  - "project-5e783ec5-d363-4cc7-884"
+auth_kind: application
+zones:
+  - us-central1-a
+hostnames:
+  - name
+compose:
+  ansible_host: networkInterfaces[0].accessConfigs[0].natIP
+
+groups:
+  web_servers: "'ansible-node' in name"
+  stable: "'ansible-node' in name"

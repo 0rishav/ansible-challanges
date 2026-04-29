@@ -1,0 +1,3 @@
+new_user: "devops_internal"
+maintenance_file_dest: "/var/www/html/index.html"
+log_report_path: "/tmp/system_report.txt"

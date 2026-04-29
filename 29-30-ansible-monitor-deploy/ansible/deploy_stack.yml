@@ -1,0 +1,73 @@
+---
+- name: Deploy Nginx and Node Exporter
+  hosts: web_servers
+  become: yes
+  serial: 2
+
+  vars:
+    http_port: 80
+    domain_name: "34.135.85.224" 
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install Nginx
+      apt:
+        name: nginx
+        state: latest
+
+    - name: Deploy Nginx Config using Jinja2
+      template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/sites-available/default
+      notify: Restart Nginx
+
+    - name: Install Node Exporter
+      apt:
+        name: prometheus-node-exporter
+        state: present
+      register: node_exporter_install
+      ignore_errors: yes
+
+    - name: Install Node Exporter alternative name if failed
+      apt:
+        name: node-exporter
+        state: present
+      when: node_exporter_install.failed
+
+    - name: Ensure Node Exporter is running (Standard Name)
+      service:
+        name: prometheus-node-exporter
+        state: started
+        enabled: yes
+      register: service_res
+      ignore_errors: yes
+
+    - name: Ensure Node Exporter is running (Alternative Name)
+      service:
+        name: node-exporter
+        state: started
+        enabled: yes
+      when: service_res.failed
+
+    # TESTING TASK: Check if metrics are locally available
+    - name: Test if metrics are responding locally
+      uri:
+        url: http://localhost:9100/metrics
+        return_content: no
+      register: metrics_test
+      ignore_errors: yes
+
+    - name: Show metrics status
+      debug:
+        msg: "System is UP! Metrics responding on 9100"
+      when: metrics_test.status is defined and metrics_test.status == 200
+
+  handlers:
+    - name: Restart Nginx
+      service:
+        name: nginx
+        state: restarted

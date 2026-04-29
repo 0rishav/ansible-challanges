@@ -1,0 +1,68 @@
+---
+
+- name: Configure SSH and Deploy Docker Container
+  hosts: web_servers
+  become: yes
+
+  tasks: 
+    - name: Push Public SSH Key to all servers
+      authorized_key:
+        user: rishav
+        state: present
+        key: "{{ lookup('file', '~/.ssh/id_rsa.pub') }}"
+    
+    - name: Install Docker prerequisites
+      apt: 
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - software-properties-common
+          - python3-pip        
+          - python3-docker
+        state: present
+        update_cache: yes
+
+    - name: Add Docker GPG apt Key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+
+    - name: Add Docker Repository
+      apt_repository:
+        repo: deb [arch=amd64] https://download.docker.com/linux/ubuntu focal stable
+        state: present
+
+    - name: Install Docker Engine
+      apt:
+        name: docker-ce
+        state: latest
+        update_cache: yes 
+    
+    - name: Ensure Docker is started and enabled
+      service:
+        name: docker 
+        state: started
+        enabled: yes
+
+    - name: Pull Nginx image from Docker Hub
+      docker_image:
+        name: nginx 
+        source: pull
+
+    - name: Run Nginx Container
+      docker_container:
+        name: my-nginx-container
+        image: nginx
+        state: started
+        ports:
+          - "8080:80"
+    
+    - name: Add user rishav to docker group
+      user:
+        name: rishav
+        groups: docker
+        append: yes
+
+    - name: Reset connection so group changes take effect
+      meta: reset_connection

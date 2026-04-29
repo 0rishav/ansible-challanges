@@ -1,0 +1,36 @@
+---
+- name: 1. Init First Master (Only on master-01)
+  shell: |
+    kubeadm init --control-plane-endpoint "{{ lb_ip }}:6443" --upload-certs --pod-network-cidr=10.244.0.0/16 --ignore-preflight-errors=FileContent--proc-sys-net-ipv4-ip_forward
+  when: inventory_hostname == 'master-01'
+  register: init_output
+
+- name: 2. Create .kube directory for Rishav
+  file:
+    path: /home/rishav/.kube
+    state: directory
+    owner: rishav
+    group: rishav
+
+- name: 3. Copy admin.conf to user's kube config
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /home/rishav/.kube/config
+    remote_src: yes
+    owner: rishav
+    group: rishav
+
+- name: 4. Generate Master Join Command (Only on master-01)
+  shell: kubeadm token create --print-join-command --certificate-key $(kubeadm init phase upload-certs --upload-certs | tail -1)
+  register: master_join_cmd
+  when: inventory_hostname == 'master-01'
+
+- name: 5. Store Master Join Command in dummy host
+  add_host:
+    name: "K8S_TOKEN_HOLDER"
+    m_join: "{{ master_join_cmd.stdout }}"
+  when: inventory_hostname == 'master-01'
+
+- name: 6. Join other Masters
+  shell: "{{ hostvars['K8S_TOKEN_HOLDER']['m_join'] }} --control-plane"
+  when: inventory_hostname in groups['masters'] and inventory_hostname != 'master-01'

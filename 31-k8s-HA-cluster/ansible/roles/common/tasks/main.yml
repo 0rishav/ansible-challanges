@@ -1,0 +1,60 @@
+---
+- name: Disable SWAP
+  shell: |
+    swapoff -a
+    sed -i '/swap/d' /etc/fstab
+
+- name: Load Kernel Modules
+  modprobe:
+    name: "{{ item }}"
+    state: present
+  loop: [ 'overlay', 'br_netfilter' ]
+
+- name: Set K8s Networking
+  copy:
+    dest: "/etc/sysctl.d/k8s.conf"
+    content: |
+      net.bridge.bridge-nf-call-iptables  = 1
+      net.bridge.bridge-nf-call-ip6tables = 1
+      net.ipv4.ip_forward                 = 1
+  notify: Apply Sysctl
+
+- name: Force Apply Sysctl and IP Forwarding
+  shell: |
+    sysctl --system
+    echo 1 > /proc/sys/net/ipv4/ip_forward
+
+- name: Install Containerd
+  apt:
+    name: containerd
+    state: present
+    update_cache: yes
+
+- name: Configure Containerd
+  shell: |
+    mkdir -p /etc/containerd
+    containerd config default > /etc/containerd/config.toml
+    sed -i 's/SystemdCgroup = false/SystemdCgroup = true/g' /etc/containerd/config.toml
+  notify: Restart Containerd
+
+- name: Create Keyrings directory
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Add Kubernetes GPG Key
+  shell: |
+    curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+  args:
+    creates: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+- name: Add Kubernetes Repository
+  shell: |
+    echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list
+
+- name: Install Kubeadm, Kubelet and Kubectl
+  apt:
+    name: ["kubelet", "kubeadm", "kubectl"]
+    state: present
+    update_cache: yes # Ye ab repo refresh karega

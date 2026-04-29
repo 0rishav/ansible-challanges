@@ -1,0 +1,81 @@
+---
+- name: MySQL Full Setup, Config and Replication Handshake
+  hosts: all
+  become: true
+  serial: 1  
+  vars:
+    repl_user: "repl_user"
+    repl_pass: "ReplPassword123"
+
+  tasks:
+    # 1. Base Installation
+    - name: 1. Install MySQL and Python dependencies
+      apt:
+        name: [mysql-server, python3-pymysql]
+        state: present
+        update_cache: yes
+
+    # 2. Advanced Configuration
+    - name: 2. Set MySQL IDs and Networking
+      lineinfile:
+        path: /etc/mysql/mysql.conf.d/mysqld.cnf
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: '^bind-address', line: 'bind-address = 0.0.0.0' }
+        - { regexp: '^#?server-id', line: "server-id = {{ '1' if 'node-0' in inventory_hostname else '2' }}" }
+        - { regexp: '^#?log_bin', line: 'log_bin = /var/log/mysql/mysql-bin.log' }
+
+    - name: Restart MySQL to apply config
+      service:
+        name: mysql
+        state: restarted
+
+    # 3. Master Side (Logic unchanged)
+    - name: 3. Create Replication User (Master Only)
+      mysql_user:
+        name: "{{ repl_user }}"
+        password: "{{ repl_pass }}"
+        priv: "*.*:REPLICATION SLAVE"
+        host: "%"
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+      when: "'master_node' in group_names"
+
+    # 4. Get Master Status (Primary)
+    - name: 4. Get Current Binlog Status from Master
+      mysql_replication:
+        mode: getprimary        
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+      when: "'master_node' in group_names"
+      register: master_coords
+    
+    - name: Stop Replica IO Thread
+      mysql_replication:
+        mode: stopreplica
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+      when: "'slave_nodes' in group_names"
+
+    # 5. Slave Side Handshake (Replica)
+    - name: 5. Configure Slave to follow Master
+      mysql_replication:
+        mode: changeprimary
+        master_host: "10.128.0.9" 
+        master_user: "{{ repl_user }}"
+        master_password: "{{ repl_pass }}"
+        master_log_file: "{{ hostvars['ansible-node-0']['master_coords']['File'] }}"
+        master_log_pos: "{{ hostvars['ansible-node-0']['master_coords']['Position'] }}"
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+      when: "'slave_nodes' in group_names"
+
+    - name: 6. Start Slave Replication
+      mysql_replication:
+        mode: startreplica
+        login_unix_socket: /var/run/mysqld/mysqld.sock
+      when: "'slave_nodes' in group_names"
+
+    # 5. Final Check
+    - name: 7. Verify Replication Status (Slave Only)
+      shell: mysql -e "SHOW SLAVE STATUS\G" | grep -E "Slave_(IO|SQL)_Running"
+      when: "'slave_nodes' in group_names"
+      register: final_check
+      failed_when: "'No' in final_check.stdout or final_check.stdout == ''"

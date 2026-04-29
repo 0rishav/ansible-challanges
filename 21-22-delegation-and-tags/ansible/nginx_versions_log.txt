@@ -1,0 +1,2 @@
+Server: node-01 - nginx version: nginx/1.18.0 (Ubuntu)
+Server: node-02 - nginx version: nginx/1.18.0 (Ubuntu)

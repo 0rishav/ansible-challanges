@@ -1,0 +1,29 @@
+---
+- name: Practical of Delegation and Tags
+  hosts: web_servers
+  become: true
+
+  tasks:
+    - name: 1. Install Nginx
+      apt:
+        name: nginx
+        state: latest
+
+    - name: 2. Get Nginx Version
+      shell: "nginx -v 2>&1"
+      register: nginx_version
+
+    - name: 3. Save Version to Master Node (Delegation)
+      lineinfile:
+        path: /home/rishav/social-app/infrastructure/ansible-challanges/21-22-delegation-and-tags/ansible/nginx_versions_log.txt
+        line: "Server: {{ inventory_hostname }} - {{ nginx_version.stdout }}"
+        create: yes
+      delegate_to: localhost
+      become: false
+
+    - name: 4. Restart Nginx (With Tag)
+      service:
+        name: nginx
+        state: restarted
+      tags: 
+        - restart_only

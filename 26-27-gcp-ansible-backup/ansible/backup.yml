@@ -1,0 +1,10 @@
+---
+- name: Multi-Server Log Backup via Fetch
+  hosts: all
+  become: true
+  tasks:
+    - name: Fetching syslog to master
+      fetch:
+        src: /var/log/syslog
+        dest: "./backups/"  
+        flat: no           

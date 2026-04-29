@@ -1,0 +1,30 @@
+---
+- name: Phase 1 - Prepare All Nodes
+  hosts: k8s_cluster, loadbalancer
+  become: yes
+  roles:
+    - common
+
+- name: Phase 2 - Setup External Load Balancer
+  hosts: loadbalancer
+  become: yes
+  roles:
+    - loadbalancer
+
+- name: Phase 3 - Initialize First Master
+  hosts: master-01
+  become: yes
+  roles:
+    - master
+
+- name: Phase 4 - Join Worker Nodes
+  hosts: workers
+  become: yes
+  roles:
+    - worker
+
+- name: Phase 5 - Setup Pod Networking
+  hosts: master-01
+  become: yes
+  roles:
+    - network

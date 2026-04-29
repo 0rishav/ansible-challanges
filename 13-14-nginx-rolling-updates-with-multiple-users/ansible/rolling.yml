@@ -1,0 +1,24 @@
+---
+- name: 
+  hosts: web_servers
+  become: yes
+  serial: 1
+
+  tasks:
+    - name: Update Nginx to latest version
+      apt:
+        name: nginx 
+        state: latest
+        update_cache: yes 
+
+    - name: Nginx started and enabled
+      service: 
+        name: nginx
+        state: restarted
+        enabled: yes
+    
+    - name: Wait for server to be back online
+      wait_for:
+        port: 80
+        state: started
+        timeout: 30

@@ -1,0 +1,46 @@
+---
+- name: Deploy Kibana Dashboard
+  hosts: kibana_node
+  become: yes
+  tasks:
+    - name: Download Elastic GPG Key
+      get_url:
+        url: https://artifacts.elastic.co/GPG-KEY-elasticsearch
+        dest: /tmp/elastic.key
+        mode: '0644'
+
+    - name: De-armor GPG Key
+      command: gpg --dearmor -o /usr/share/keyrings/elasticsearch-keyring.gpg --batch --yes /tmp/elastic.key
+      args:
+        creates: /usr/share/keyrings/elasticsearch-keyring.gpg
+
+    - name: Add Elastic Repository
+      apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/elasticsearch-keyring.gpg] https://artifacts.elastic.co/packages/8.x/apt stable main"
+        state: present
+        filename: elastic-8.x
+
+    - name: Install Kibana
+      apt:
+        name: kibana
+        state: present
+        update_cache: yes
+
+    - name: Clean Config Kibana
+      copy:
+        dest: /etc/kibana/kibana.yml
+        owner: root
+        group: kibana
+        mode: '0660'
+        content: |
+          server.port: 5601
+          server.host: "0.0.0.0"
+          elasticsearch.hosts: ["http://{{ hostvars[groups['elasticsearch_nodes'][0]]['ansible_host'] }}:9200"]
+          xpack.security.enabled: false
+
+    - name: Force Start Kibana
+      systemd:
+        name: kibana
+        state: restarted
+        enabled: yes
+        daemon_reload: yes

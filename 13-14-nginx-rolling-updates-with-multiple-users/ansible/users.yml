@@ -1,0 +1,16 @@
+---
+- name: Create Multiple Sudo Users
+  hosts: all
+  become: yes
+  tasks:
+    - name: Ensure users exist and are in sudo group
+      user:
+        name: "{{ item }}"
+        state: present
+        groups: sudo
+        append: yes
+        shell: /bin/bash
+      with_items:
+        - rishav_admin
+        - rishav_dev
+        - tester_user

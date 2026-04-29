@@ -1,0 +1,53 @@
+---
+- name: Step 1 - Install Node Exporters on all Nodes
+  hosts: monitoring_server, monitored_nodes
+  become: yes
+  tasks:
+    - name: Install Prometheus Node Exporter
+      apt:
+        name: prometheus-node-exporter
+        state: present
+        update_cache: yes
+
+- name: Step 2 - Prometheus Setup and Auto-Healing
+  hosts: monitoring_server
+  become: yes
+  tasks:
+    - name: Install Prometheus Server
+      apt:
+        name: prometheus
+        state: present
+
+    - name: Configure Prometheus Scrape Targets
+      copy:
+        dest: /etc/prometheus/prometheus.yml
+        content: |
+          global:
+            scrape_interval: 15s
+
+          scrape_configs:
+            - job_name: 'node_metrics'
+              static_configs:
+                - targets: 
+                  - 'localhost:9100'
+                  - '34.171.100.4:9100'
+                  - '34.55.23.166:9100'
+                  - '34.60.188.144:9100'
+      notify: Restart Prometheus
+
+    - name: Health Check - Detect Crash and Auto-Heal
+      uri:
+        url: "http://localhost:9090/-/healthy"
+        status_code: 200
+      register: health_result
+      ignore_errors: yes
+      until: health_result.status == 200
+      retries: 5
+      delay: 10
+      notify: Restart Prometheus
+
+  handlers:
+    - name: Restart Prometheus
+      service:
+        name: prometheus
+        state: restarted

@@ -1,0 +1,43 @@
+---
+- name: Deploy Redis Master-Slave Setup
+  hosts: web_servers
+  become: yes
+
+  tasks:
+    - name: Install Redis Server
+      apt:
+        name: redis-server
+        state: present
+        update_cache: yes
+
+    - name: Configure Redis as Master (Only on node-01)
+      template:
+        src: redis-master.conf.j2
+        dest: /etc/redis/redis.conf
+        owner: redis
+        group: redis
+        mode: '0640'
+      when: inventory_hostname == "node-01"
+      notify: Restart Redis
+
+    - name: Configure Redis as Slave (Only on node-02)
+      template:
+        src: redis-slave.conf.j2
+        dest: /etc/redis/redis.conf
+        owner: redis
+        group: redis
+        mode: '0640'
+      when: inventory_hostname == "node-02"
+      notify: Restart Redis
+
+    - name: Ensure Redis is running
+      service:
+        name: redis-server
+        state: started
+        enabled: yes
+
+  handlers:
+    - name: Restart Redis
+      service:
+        name: redis-server
+        state: restarted

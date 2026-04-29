@@ -1,0 +1,28 @@
+---
+- name: Step 19 and 20 - Lineinfile and Vault Integration
+  hosts: web_servers
+  become: yes
+  vars_files: 
+    - secret_vars.yml
+
+  tasks:
+    - name: Create a dummy app config file
+      copy: 
+        content: "# Anonymous App Config\n# Version 1.0\n"
+        dest: ./anonymous_app.conf
+
+    - name: Use lineinfile to inject User from Vault
+      lineinfile: 
+        path: ./anonymous_app.conf
+        line: "APP_USER={{mysql_db_user}}"
+        state: present
+
+    - name: Use lineinfile to inject Password from Vault
+      lineinfile:
+        path: ./anonymous_app.conf
+        line: "APP_PASSWORD={{mysql_db_password}}"
+        insertafter: "APP_USER={{ mysql_db_user }}"
+
+    - name: Final check of the file
+      debug:
+        msg: "Config file has been updated with encrypted secrets."

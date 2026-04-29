@@ -1,0 +1,13 @@
+---
+- name: Deployment on Web Tier
+  hosts: web_Servers
+  become: yes
+  roles:
+    - security
+    - webserver
+
+- name: Deployment on Database Tier
+  hosts: db_Servers
+  become: yes
+  roles:
+    - database
